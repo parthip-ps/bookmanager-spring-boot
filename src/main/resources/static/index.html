@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book Manager</title>
+    <!-- 1. Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 2. Set custom font -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        html {
+            font-family: 'Inter', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="max-w-4xl w-full bg-white rounded-xl shadow-lg p-6 md:p-8">
+        
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-8">Book Manager</h1>
+
+        <!-- Grid for Add and Search -->
+        <div class="grid md:grid-cols-2 gap-8">
+
+            <!-- Column 1: Add a Book -->
+            <div>
+                <h2 class="text-2xl font-semibold text-gray-700 mb-4">Add a New Book</h2>
+                <form id="add-book-form" class="space-y-4">
+                    <div>
+                        <label for="add-title" class="block text-sm font-medium text-gray-600">Title</label>
+                        <input type="text" id="add-title" name="title" required
+                               class="mt-1 block w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="add-author" class="block text-sm font-medium text-gray-600">Author</label>
+                        <input type="text" id="add-author" name="author" required
+                               class="mt-1 block w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <button type="submit"
+                            class="w-full bg-blue-600 text-white p-3 rounded-md font-semibold hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150">
+                        Add Book
+                    </button>
+                </form>
+            </div>
+
+            <!-- Column 2: Search for a Book -->
+            <div>
+                <h2 class="text-2xl font-semibold text-gray-700 mb-4">Search for a Book</h2>
+                <form id="search-book-form" class="space-y-4">
+                    <div>
+                        <label for="search-title" class="block text-sm font-medium text-gray-600">Title</label>
+                        <input type="text" id="search-title" name="title" required
+                               class="mt-1 block w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    <button type="submit"
+                            class="w-full bg-green-600 text-white p-3 rounded-md font-semibold hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150">
+                        Search
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="mt-10 pt-6 border-t border-gray-200">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">Results</h2>
+            <!-- Message area for success/error -->
+            <div id="message-box" class="mb-4 text-center font-medium text-lg"></div>
+            <!-- Container for book results -->
+            <div id="results" class="space-y-4">
+                <!-- Results are generated here by JavaScript -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 3. JavaScript Logic -->
+    <script>
+        const API_URL = 'http://localhost:8080/api/books';
+        
+        // Get elements
+        const addBookForm = document.getElementById('add-book-form');
+        const searchBookForm = document.getElementById('search-book-form');
+        const resultsDiv = document.getElementById('results');
+        const messageDiv = document.getElementById('message-box');
+
+        // --- Event Listeners ---
+        addBookForm.addEventListener('submit', handleAddBook);
+        searchBookForm.addEventListener('submit', handleSearchBook);
+
+        /**
+         * 1. Handles the "Add Book" form submission
+         */
+        async function handleAddBook(event) {
+            event.preventDefault();
+            
+            const titleInput = document.getElementById('add-title');
+            const authorInput = document.getElementById('add-author');
+            
+            const title = titleInput.value.trim();
+            const author = authorInput.value.trim();
+
+            if (!title || !author) {
+                showMessage('Title and Author are required.', true);
+                return;
+            }
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ title, author })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+
+                const newBook = await response.json();
+                showMessage('Book added successfully!', false);
+                displayResults([newBook]); // Show just the new book
+                
+                // Clear form inputs
+                titleInput.value = '';
+                authorInput.value = '';
+
+            } catch (error) {
+                console.error('Error adding book:', error);
+                showMessage('Error: Could not add book.', true);
+            }
+        }
+
+        /**
+         * 2. Handles the "Search Book" form submission
+         */
+        async function handleSearchBook(event) {
+            event.preventDefault();
+
+            const titleInput = document.getElementById('search-title');
+            const title = titleInput.value.trim();
+
+            if (!title) {
+                showMessage('Please enter a title to search.', true);
+                return;
+            }
+
+            try {
+                const searchUrl = `${API_URL}/search?title=${encodeURIComponent(title)}`;
+                const response = await fetch(searchUrl);
+
+                if (response.status === 404) {
+                    // 404 is not an "error" in this case, it's just "not found"
+                    showMessage('No books found with that title.', false);
+                    displayResults([]);
+                    return;
+                }
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+
+                const books = await response.json();
+                showMessage(`${books.length} book(s) found.`, false);
+                displayResults(books);
+
+            } catch (error) {
+                console.error('Error searching books:', error);
+                showMessage('Error: Could not search for books.', true);
+            }
+        }
+
+        /**
+         * 3. Renders the book results on the page
+         */
+        function displayResults(books) {
+            // Clear previous results
+            resultsDiv.innerHTML = '';
+
+            if (books.length === 0) {
+                resultsDiv.innerHTML = '<p class="text-gray-500 text-center">No results to display.</p>';
+                return;
+            }
+
+            books.forEach(book => {
+                const bookElement = document.createElement('div');
+                bookElement.className = 'bg-gray-50 p-4 rounded-md shadow-sm border border-gray-200';
+                
+                bookElement.innerHTML = `
+                    <p class="text-lg font-semibold text-gray-800">${escapeHTML(book.title)}</p>
+                    <p class="text-md text-gray-600">by ${escapeHTML(book.author)}</p>
+                    <p class="text-sm text-gray-400 mt-1">ID: ${book.id}</p>
+                `;
+                
+                resultsDiv.appendChild(bookElement);
+            });
+        }
+
+        /**
+         * 4. Shows a temporary message to the user
+         */
+        function showMessage(message, isError = false) {
+            messageDiv.textContent = message;
+            messageDiv.className = isError 
+                ? 'mb-4 text-center font-medium text-lg text-red-600' 
+                : 'mb-4 text-center font-medium text-lg text-green-600';
+            
+            // Clear the message after 3 seconds
+            setTimeout(() => {
+                messageDiv.textContent = '';
+            }, 3000);
+        }
+
+        /**
+         * Utility to prevent XSS (Cross-Site Scripting)
+         */
+        function escapeHTML(str) {
+            return str.replace(/[&<>"']/g, function(m) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                }[m];
+            });
+        }
+
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,22 @@
+# Ignore Maven build output folder. This is the biggest speed increase.
+target/
+
+# Ignore the Git version control folder
+.git/
+
+# Ignore IDE-specific folders
+.idea/
+.vscode/
+*.iml
+
+# Ignore macOS-specific files
+.DS_Store
+
+# Ignore Maven wrapper files (we use the Maven in the Docker image)
+.mvn/
+mvnw
+mvnw.cmd
+
+# Ignore build log files
+*.log
+
